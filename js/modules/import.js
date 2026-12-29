@@ -3,9 +3,12 @@ import { t } from '../core/i18n.js';
 import * as UI from '../core/ui.js';
 import * as Posting from '../services/posting.js';
 
+const $ = window.jQuery;
+
 export default { render };
 
-async function render($el, { params }) {
+async function render(el, { params }) {
+  const $el = $(el);
   $el.html(`
     <div class="page-wrapper">
       <h2 class="page-title">${t('Import medicines')}</h2>
