@@ -25,6 +25,7 @@ const ROUTES = {
   demand: [() => import('./modules/demand.js'), 'Order list', 'demand.manage', 'clipboard2-pulse', 'Medicines'],
   trace: [() => import('./modules/trace.js'), 'Batch trace', null, 'binoculars', 'Medicines'],
   rx: [() => import('./modules/rx.js'), 'Rx register', 'reports.view', 'prescription2', 'Medicines'],
+  import: [() => import('./modules/import.js'), 'Import medicines', 'products.manage', 'upload', 'Medicines'],
   customers: [() => import('./modules/parties.js'), 'Customers', null, 'people', 'Parties'],
   suppliers: [() => import('./modules/parties.js'), 'Suppliers', 'purchase.manage', 'truck', 'Parties'],
   vouchers: [() => import('./modules/vouchers.js'), 'Cash Book & Payments', 'voucher.create', 'cash-coin', 'Accounts'],
