@@ -168,17 +168,23 @@ async function renderHoldCount() {
 
 // ---------- browse grid ----------
 let browseForm = null;
+let browseShelf = null;
 function renderGrid() {
   const q = $root.find('.browse-q').val() || '';
-  const list = Catalog.searchProducts(q, { limit: 120, form: browseForm });
+  const list = Catalog.searchProducts(q, { limit: 120, form: browseForm, rack: browseShelf });
   const forms = FORM_LIST.filter((f) => Catalog.allProducts().some((p) => p.form === f));
-  $root.find('.cat-chips').html(`<span class="chip ${!browseForm ? 'active' : ''}" data-cat="">${t('All')}</span>` + forms.map((f) => `<span class="chip ${browseForm === f ? 'active' : ''}" data-cat="${esc(f)}">${esc(t(f))}</span>`).join(''));
+  const shelves = [...new Set(Catalog.allProducts().filter((p) => p.rack).map((p) => p.rack))].sort();
+  let chips = `<span class="chip ${!browseForm ? 'active' : ''}" data-cat="">${t('All')}</span>`;
+  chips += forms.map((f) => `<span class="chip ${browseForm === f ? 'active' : ''}" data-cat="${esc(f)}">${esc(t(f))}</span>`).join('');
+  if (shelves.length) chips += shelves.map((s) => `<span class="chip shelf-chip ${browseShelf === s ? 'active' : ''}" data-shelf="${esc(s)}"><i class="bi bi-geo-alt"></i>${esc(s)}</span>`).join('');
+  $root.find('.cat-chips').html(chips);
   $root.find('.product-grid').html(list.length ? list.map((p) => `
     <button class="product-tile ${p.trackStock !== false && p.stock <= 0 ? 'out' : ''}" data-id="${esc(p.id)}">
       ${p.image ? `<img src="${p.image}" alt="" loading="lazy">` : `<div class="ph tint-${UI.tintFor(p.name)}"><i class="bi bi-${p.form === 'Syrup' || p.form === 'Suspension' ? 'droplet-half' : p.form === 'Injection' ? 'eyedropper' : p.form === 'Cream' || p.form === 'Ointment' ? 'tubes' : 'capsule-pill'}"></i></div>`}
       <div class="n">${esc(medTitle(p))}</div>
       <div class="p">${fmtNum(isSale() ? unitPrice(p, 'pack', st.priceMode) : p.purchasePrice)}</div>
       ${p.trackStock !== false ? `<div class="s">${p.stock > 0 ? esc(stockText(p, p.stock)) : t('Out of stock')}</div>` : ''}
+      ${p.rack ? `<div class="small text-info"><i class="bi bi-geo-alt"></i> ${esc(p.rack)}</div>` : ''}
     </button>`).join('') : UI.emptyState(t('No medicines'), 'capsule'));
 }
 
@@ -625,6 +631,7 @@ export default {
     $root.on('click', '.btn-close-browse', () => $root.find('.pos').removeClass('show-browse'));
     $root.on('input', '.browse-q', debounce(renderGrid, 150));
     $root.on('click', '.cat-chips [data-cat]', function () { browseForm = this.dataset.cat || null; renderGrid(); });
+    $root.on('click', '.cat-chips [data-shelf]', function () { browseShelf = this.dataset.shelf || null; renderGrid(); });
     $root.on('click', '.product-tile', function () {
       addProduct(Catalog.product(this.dataset.id));
       if (!window.matchMedia('(min-width: 992px)').matches) { UI.toast(t('Added'), 'success', 800); $root.find('.pos').removeClass('show-browse'); }

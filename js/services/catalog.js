@@ -77,7 +77,7 @@ export function findByCode(code) {
   return null;
 }
 
-export function searchProducts(q, { limit = 40, categoryId = null, form = null, cls = null, includeInactive = false, inStockOnly = false } = {}) {
+export function searchProducts(q, { limit = 40, categoryId = null, form = null, cls = null, rack = null, includeInactive = false, inStockOnly = false } = {}) {
   const terms = lc(q).split(/\s+/).filter(Boolean);
   const out = [];
   for (const p of products.values()) {
@@ -85,6 +85,7 @@ export function searchProducts(q, { limit = 40, categoryId = null, form = null, 
     if (categoryId && p.categoryId !== categoryId) continue;
     if (form && p.form !== form) continue;
     if (cls && p.drugClass !== cls) continue;
+    if (rack && p.rack !== rack) continue;
     if (inStockOnly && p.trackStock !== false && !(p.stock > 0)) continue;
     if (terms.every((t) => p._s.includes(t))) {
       out.push(p);
