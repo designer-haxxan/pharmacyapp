@@ -19,6 +19,7 @@ const ROUTES = {
   purchase: [() => import('./modules/pos.js'), 'New Purchase', 'purchase.manage', null, null],
   purchases: [() => import('./modules/documents.js'), 'Purchases', 'purchase.manage', 'bag-check', 'Daily work'],
   returns: [() => import('./modules/documents.js'), 'Returns', null, 'arrow-return-left', 'Daily work'],
+  closeday: [() => import('./modules/closeday.js'), 'Close Day', null, 'lock', 'Daily work'],
   products: [() => import('./modules/products.js'), 'Medicines', null, 'capsule', 'Medicines'],
   stock: [() => import('./modules/stock.js'), 'Stock', null, 'boxes', 'Medicines'],
   expiry: [() => import('./modules/expiry.js'), 'Expiry', null, 'calendar2-x', 'Medicines'],

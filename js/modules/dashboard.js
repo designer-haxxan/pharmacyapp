@@ -209,6 +209,7 @@ export default {
         ${tile('#/vouchers', 'cash-coin', 'amber', t('Cash Book & Payments'), t('Receipts & payments'), 'voucher.create')}
         ${tile('#/reports', 'bar-chart-line', 'cyan', t('Reports'), t('Sales, stock, expiry, profit'), 'reports.view')}
         ${tile('#/settings', 'gear', 'slate', t('Settings'), t('Shop, printer, language'))}
+        ${tile('#/closeday', 'lock', 'red', t('Close Day'), t('Finalize & lock today'))}
       </div>
 
       <div class="section-title"><h2>${t('Overview')}</h2></div>
