@@ -3,11 +3,11 @@ import { t } from '../core/i18n.js';
 import * as UI from '../core/ui.js';
 import * as idb from '../db/idb.js';
 
-const $ = window.jQuery;
-
 export default { render };
 
 async function render(el, { params }) {
+  const $ = window.jQuery;
+  if (!$) { UI.toast('jQuery not loaded', 'danger'); return; }
   const $el = $(el);
 
   // Get total products count

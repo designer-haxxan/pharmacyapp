@@ -5,11 +5,11 @@ import { t } from '../core/i18n.js';
 import { today, fmtNum } from '../core/utils.js';
 import * as Auth from '../services/auth.js';
 
-const $ = window.jQuery;
-
 export default { render };
 
 async function render(el, { params }) {
+  const $ = window.jQuery;
+  if (!$) { UI.toast('jQuery not loaded', 'danger'); return; }
   const $el = $(el);
   $el.html(`
     <div class="page-wrapper">
