@@ -1,7 +1,7 @@
-// Medicine import from Excel / CSV templates
+// Medicine import from Excel / CSV templates with error handling and clear feature
 import { t } from '../core/i18n.js';
 import * as UI from '../core/ui.js';
-import * as Posting from '../services/posting.js';
+import * as idb from '../db/idb.js';
 
 const $ = window.jQuery;
 
@@ -9,6 +9,11 @@ export default { render };
 
 async function render(el, { params }) {
   const $el = $(el);
+
+  // Get total products count
+  const allProducts = await idb.allRecords('products');
+  const totalCount = allProducts.length;
+
   $el.html(`
     <div class="page-wrapper">
       <h2 class="page-title">${t('Import medicines')}</h2>
@@ -39,11 +44,23 @@ async function render(el, { params }) {
           <div id="import-status" class="text-body-secondary small">${t('Ready')}</div>
         </div>
       </div>
+
+      <div class="card mt-3 border-warning">
+        <div class="card-body">
+          <h5 class="text-warning">${t('Danger Zone')}</h5>
+          <p class="text-body-secondary small">${t('Total medicines in system')}: <strong>${totalCount}</strong></p>
+          <button class="btn btn-danger btn-sm" id="btn-clear-all" ${totalCount === 0 ? 'disabled' : ''}>
+            <i class="bi bi-trash"></i> ${t('Clear all products')}
+          </button>
+          <small class="text-danger d-block mt-2">${t('This will delete all medicines. This action cannot be undone.')}</small>
+        </div>
+      </div>
     </div>
   `);
 
   $el.on('click', '#btn-download-template', downloadTemplate);
   $el.on('click', '#btn-import-excel', importExcel);
+  $el.on('click', '#btn-clear-all', clearAllProducts);
 }
 
 function downloadTemplate() {
@@ -70,9 +87,12 @@ async function importExcel() {
 
   try {
     const text = await file.text();
+    if (!text.trim()) { throw new Error(t('File is empty')); }
+
     const lines = text.trim().split('\n').slice(1); // skip header
-    const rows = lines.map(line => {
+    const rows = lines.map((line, idx) => {
       const parts = line.split(',').map(s => s.trim().replace(/^"|"$/g, ''));
+      if (!parts[0]) return null; // skip empty rows
       return {
         name: parts[0],
         strength: parts[1] || '',
@@ -83,19 +103,69 @@ async function importExcel() {
         pack: parseInt(parts[6]) || 1,
         storage: parts[7] || ''
       };
-    }).filter(r => r.name);
+    }).filter(r => r);
 
-    if (!rows.length) { UI.toast(t('No medicines to import'), 'warning'); return; }
+    if (!rows.length) {
+      $status.html(`✗ ${t('No medicines to import')}`);
+      UI.toast(t('No medicines to import'), 'warning');
+      return;
+    }
 
-    // Batch import using bulkAddProducts
-    const bulkRows = rows.map(r => [r.name, r.strength, r.form, r.generic, r.company, r.cls, r.pack, r.storage]);
-    const result = await Posting.bulkAddProducts(bulkRows);
+    // Import medicines
+    let added = 0, skipped = 0;
+    for (const row of rows) {
+      try {
+        const products = await idb.allRecords('products');
+        const exists = products.some(p => p.name === row.name && p.strength === row.strength);
 
-    $status.html(`✓ ${result.added || 0} ${t('added')}, ${result.skipped || 0} ${t('already existed')}`);
-    UI.toast(`${result.added || 0} ${t('medicines imported')}`, 'success', 4000);
-    setTimeout(() => $file.val(''), 500);
+        if (!exists) {
+          const id = row.name.toLowerCase().replace(/\s+/g, '-') + '-' + Date.now();
+          await idb.saveRecord('products', {
+            id,
+            name: row.name,
+            strength: row.strength,
+            form: row.form,
+            generic: row.generic,
+            company: row.company,
+            drugClass: row.cls,
+            packSize: row.pack,
+            storage: row.storage || 'room',
+            active: 1,
+            trackStock: true,
+            stock: 0,
+            mrp: 0
+          });
+          added++;
+        } else {
+          skipped++;
+        }
+      } catch (e) {
+        console.error('Error importing medicine', row, e);
+      }
+    }
+
+    $status.html(`✓ ${added} ${t('added')}, ${skipped} ${t('already existed')}`);
+    UI.toast(`${added} ${t('medicines imported')}`, 'success', 4000);
+    setTimeout(() => { $file.val(''); location.reload(); }, 1000);
   } catch (e) {
     $status.html(`✗ ${e.message}`);
     UI.toast(t('Import failed') + ': ' + e.message, 'danger');
+  }
+}
+
+async function clearAllProducts() {
+  if (!confirm(`${t('Delete ALL medicines?')} ${t('This cannot be undone.')}!`)) return;
+  if (!confirm(`${t('Are you absolutely sure?')} ${t('All imported medicines will be deleted.')}`)) return;
+
+  try {
+    const products = await idb.allRecords('products');
+    for (const p of products) {
+      await idb.deleteRecord('products', p.id);
+    }
+
+    UI.toast(`${products.length} ${t('medicines deleted')}`, 'success');
+    setTimeout(() => location.reload(), 500);
+  } catch (e) {
+    UI.toast(t('Error deleting products') + ': ' + e.message, 'danger');
   }
 }
