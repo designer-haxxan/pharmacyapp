@@ -5,9 +5,12 @@ import { t } from '../core/i18n.js';
 import { today, fmtNum } from '../core/utils.js';
 import * as Auth from '../services/auth.js';
 
+const $ = window.jQuery;
+
 export default { render };
 
-async function render($el, { params }) {
+async function render(el, { params }) {
+  const $el = $(el);
   $el.html(`
     <div class="page-wrapper">
       <h2 class="page-title">${t('Close Day')}</h2>
