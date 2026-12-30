@@ -6,68 +6,67 @@ import * as idb from '../db/idb.js';
 export default { render };
 
 async function render(el, { params }) {
-  const $ = window.jQuery;
-  if (!$) { UI.toast('jQuery not loaded', 'danger'); return; }
+  try {
+    if (!el) {
+      UI.toast('Invalid element', 'danger');
+      return;
+    }
 
-  // Handle both DOM element and jQuery object
-  const $el = el && el.jquery ? el : $(el);
-  if (!$el || !$el.html) {
-    console.error('Invalid element for import.render', el, $el);
-    UI.toast('Error loading import', 'danger');
-    return;
-  }
+    // Get total products count
+    const allProducts = await idb.allRecords('products');
+    const totalCount = allProducts.length;
 
-  // Get total products count
-  const allProducts = await idb.allRecords('products');
-  const totalCount = allProducts.length;
+    el.innerHTML = `
+      <div class="page-wrapper">
+        <h2 class="page-title">${t('Import medicines')}</h2>
 
-  $el.html(`
-    <div class="page-wrapper">
-      <h2 class="page-title">${t('Import medicines')}</h2>
-
-      <div class="card">
-        <div class="card-body">
-          <h5>${t('From Excel file')}</h5>
-          <p class="text-body-secondary small">${t('Upload an Excel file with columns: Medicine Name, Strength, Form, Generic Name, Company, Class, Pack Size, Storage')}</p>
-          <div class="mb-3">
-            <input type="file" id="excel-file" class="form-control" accept=".xlsx,.xls,.csv" />
-            <small class="text-body-secondary">${t('Supported: .xlsx, .xls, .csv')}</small>
+        <div class="card">
+          <div class="card-body">
+            <h5>${t('From Excel file')}</h5>
+            <p class="text-body-secondary small">${t('Upload an Excel file with columns: Medicine Name, Strength, Form, Generic Name, Company, Class, Pack Size, Storage')}</p>
+            <div class="mb-3">
+              <input type="file" id="excel-file" class="form-control" accept=".xlsx,.xls,.csv" />
+              <small class="text-body-secondary">${t('Supported: .xlsx, .xls, .csv')}</small>
+            </div>
+            <button class="btn btn-primary btn-import-excel" id="btn-import-excel">${t('Import from Excel')}</button>
           </div>
-          <button class="btn btn-primary btn-import-excel" id="btn-import-excel">${t('Import from Excel')}</button>
+        </div>
+
+        <div class="card mt-3">
+          <div class="card-body">
+            <h5>${t('Download template')}</h5>
+            <p class="text-body-secondary small">${t('Download a blank template to fill in with your medicines')}</p>
+            <button class="btn btn-outline-secondary" id="btn-download-template">${t('Download Excel template')}</button>
+          </div>
+        </div>
+
+        <div class="card mt-3">
+          <div class="card-body">
+            <h5>${t('Import status')}</h5>
+            <div id="import-status" class="text-body-secondary small">${t('Ready')}</div>
+          </div>
+        </div>
+
+        <div class="card mt-3 border-warning">
+          <div class="card-body">
+            <h5 class="text-warning">${t('Danger Zone')}</h5>
+            <p class="text-body-secondary small">${t('Total medicines in system')}: <strong>${totalCount}</strong></p>
+            <button class="btn btn-danger btn-sm" id="btn-clear-all" ${totalCount === 0 ? 'disabled' : ''}>
+              <i class="bi bi-trash"></i> ${t('Clear all products')}
+            </button>
+            <small class="text-danger d-block mt-2">${t('This will delete all medicines. This action cannot be undone.')}</small>
+          </div>
         </div>
       </div>
+    `;
 
-      <div class="card mt-3">
-        <div class="card-body">
-          <h5>${t('Download template')}</h5>
-          <p class="text-body-secondary small">${t('Download a blank template to fill in with your medicines')}</p>
-          <button class="btn btn-outline-secondary" id="btn-download-template">${t('Download Excel template')}</button>
-        </div>
-      </div>
-
-      <div class="card mt-3">
-        <div class="card-body">
-          <h5>${t('Import status')}</h5>
-          <div id="import-status" class="text-body-secondary small">${t('Ready')}</div>
-        </div>
-      </div>
-
-      <div class="card mt-3 border-warning">
-        <div class="card-body">
-          <h5 class="text-warning">${t('Danger Zone')}</h5>
-          <p class="text-body-secondary small">${t('Total medicines in system')}: <strong>${totalCount}</strong></p>
-          <button class="btn btn-danger btn-sm" id="btn-clear-all" ${totalCount === 0 ? 'disabled' : ''}>
-            <i class="bi bi-trash"></i> ${t('Clear all products')}
-          </button>
-          <small class="text-danger d-block mt-2">${t('This will delete all medicines. This action cannot be undone.')}</small>
-        </div>
-      </div>
-    </div>
-  `);
-
-  $el.on('click', '#btn-download-template', downloadTemplate);
-  $el.on('click', '#btn-import-excel', importExcel);
-  $el.on('click', '#btn-clear-all', clearAllProducts);
+    el.querySelector('#btn-download-template')?.addEventListener('click', downloadTemplate);
+    el.querySelector('#btn-import-excel')?.addEventListener('click', importExcel);
+    el.querySelector('#btn-clear-all')?.addEventListener('click', clearAllProducts);
+  } catch (e) {
+    console.error('Error in import render:', e);
+    UI.toast(`${t('Error')}: ${e.message}`, 'danger');
+  }
 }
 
 function downloadTemplate() {
@@ -85,12 +84,12 @@ function downloadTemplate() {
 }
 
 async function importExcel() {
-  const $file = $('#excel-file');
-  const file = $file[0].files[0];
+  const fileInput = document.getElementById('excel-file');
+  const file = fileInput?.files?.[0];
   if (!file) { UI.toast(t('Select a file first'), 'warning'); return; }
 
-  const $status = $('#import-status');
-  $status.html(`<span class="spinner-border spinner-border-sm me-2"></span>${t('Importing...')}`);
+  const statusEl = document.getElementById('import-status');
+  if (statusEl) statusEl.innerHTML = `<span class="spinner-border spinner-border-sm me-2"></span>${t('Importing...')}`;
 
   try {
     const text = await file.text();
@@ -113,7 +112,7 @@ async function importExcel() {
     }).filter(r => r);
 
     if (!rows.length) {
-      $status.html(`✗ ${t('No medicines to import')}`);
+      if (statusEl) statusEl.innerHTML = `✗ ${t('No medicines to import')}`;
       UI.toast(t('No medicines to import'), 'warning');
       return;
     }
@@ -151,11 +150,11 @@ async function importExcel() {
       }
     }
 
-    $status.html(`✓ ${added} ${t('added')}, ${skipped} ${t('already existed')}`);
+    if (statusEl) statusEl.innerHTML = `✓ ${added} ${t('added')}, ${skipped} ${t('already existed')}`;
     UI.toast(`${added} ${t('medicines imported')}`, 'success', 4000);
-    setTimeout(() => { $file.val(''); location.reload(); }, 1000);
+    setTimeout(() => { fileInput.value = ''; location.reload(); }, 1000);
   } catch (e) {
-    $status.html(`✗ ${e.message}`);
+    if (statusEl) statusEl.innerHTML = `✗ ${e.message}`;
     UI.toast(t('Import failed') + ': ' + e.message, 'danger');
   }
 }
