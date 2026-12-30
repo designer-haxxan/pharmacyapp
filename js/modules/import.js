@@ -8,7 +8,14 @@ export default { render };
 async function render(el, { params }) {
   const $ = window.jQuery;
   if (!$) { UI.toast('jQuery not loaded', 'danger'); return; }
-  const $el = $(el);
+
+  // Handle both DOM element and jQuery object
+  const $el = el && el.jquery ? el : $(el);
+  if (!$el || !$el.html) {
+    console.error('Invalid element for import.render', el, $el);
+    UI.toast('Error loading import', 'danger');
+    return;
+  }
 
   // Get total products count
   const allProducts = await idb.allRecords('products');

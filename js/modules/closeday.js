@@ -10,7 +10,15 @@ export default { render };
 async function render(el, { params }) {
   const $ = window.jQuery;
   if (!$) { UI.toast('jQuery not loaded', 'danger'); return; }
-  const $el = $(el);
+
+  // Handle both DOM element and jQuery object
+  const $el = el && el.jquery ? el : $(el);
+  if (!$el || !$el.html) {
+    console.error('Invalid element for closeday.render', el, $el);
+    UI.toast('Error loading close day', 'danger');
+    return;
+  }
+
   $el.html(`
     <div class="page-wrapper">
       <h2 class="page-title">${t('Close Day')}</h2>
