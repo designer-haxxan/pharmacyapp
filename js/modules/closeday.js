@@ -3,70 +3,81 @@ import * as idb from '../db/idb.js';
 import * as UI from '../core/ui.js';
 import { t } from '../core/i18n.js';
 import { today, fmtNum } from '../core/utils.js';
-import * as Auth from '../services/auth.js';
 
 export default { render };
 
 async function render(el, { params }) {
   try {
-    // Use vanilla DOM instead of jQuery to avoid timing issues
-    if (!el) {
-      UI.toast('Invalid element', 'danger');
-      return;
-    }
+    if (!el) return;
 
+    // Simple HTML structure setup
     el.innerHTML = `
       <div class="page-wrapper">
-        <h2 class="page-title">${t('Close Day')}</h2>
+        <h2 class="page-title">Close Day</h2>
         <div id="closeday-content"></div>
       </div>
     `;
 
-    const content = el.querySelector('#closeday-content');
-    if (!content) return;
+    const contentDiv = el.querySelector('#closeday-content');
+    if (!contentDiv) return;
 
     // Check if day is already closed
-    const store = await idb.db.getTransaction().objectStore('config');
-    const dayClosedKey = `dayClosedOn-${today()}`;
-    const dayClosedRecord = await new Promise((resolve, reject) => {
-      const req = store.get(dayClosedKey);
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => reject(req.error);
-    });
+    let dayClosedRecord = null;
+    try {
+      const trans = await idb.db.getTransaction();
+      const store = trans.objectStore('config');
+      const dayClosedKey = `dayClosedOn-${today()}`;
+
+      dayClosedRecord = await new Promise((resolve, reject) => {
+        const req = store.get(dayClosedKey);
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    } catch (dbErr) {
+      console.error('DB Error:', dbErr);
+    }
 
     if (dayClosedRecord) {
-      content.innerHTML = `
-        <div class="alert alert-success" role="alert">
+      contentDiv.innerHTML = `
+        <div class="alert alert-success">
           <i class="bi bi-check-circle me-2"></i>
-          ${t('Day already closed at')} ${dayClosedRecord.value}
+          Day already closed at ${dayClosedRecord.value}
         </div>
-        <button class="btn btn-secondary" id="btn-reopen-day">${t('Reopen Day')}</button>
+        <button class="btn btn-secondary" onclick="window.closeday_reopen()">Reopen Day</button>
       `;
-      el.querySelector('#btn-reopen-day')?.addEventListener('click', reopenDay);
       return;
     }
 
     // Get day summary
-    const sales = await idb.allRecords('sales');
-    const daySales = sales.filter(s => s.date === today());
+    let totalSales = 0, saleCount = 0, cashSales = 0, cardSales = 0;
 
-    const totalSales = daySales.reduce((sum, s) => sum + (s.total || 0), 0);
-    const saleCount = daySales.length;
-    const cashSales = daySales.filter(s => s.paymentMethod === 'cash').length;
-    const cardSales = daySales.filter(s => s.paymentMethod === 'card').length;
+    try {
+      const sales = await idb.allRecords('sales');
+      const daySales = sales.filter(s => s.date === today());
 
-    content.innerHTML = `
+      totalSales = daySales.reduce((sum, s) => sum + (s.total || 0), 0);
+      saleCount = daySales.length;
+      cashSales = daySales.filter(s => s.paymentMethod === 'cash').length;
+      cardSales = daySales.filter(s => s.paymentMethod === 'card').length;
+    } catch (err) {
+      console.error('Sales error:', err);
+    }
+
+    const now = new Date();
+    const timeStr = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+
+    contentDiv.innerHTML = `
       <div class="card mb-3">
         <div class="card-body">
-          <h5 class="card-title">${t('Day Summary')} - ${today()}</h5>
+          <h5 class="card-title">Day Summary - ${today()}</h5>
           <div class="row">
             <div class="col-md-6">
-              <p><strong>${t('Total Sales')}:</strong> Rs ${fmtNum(totalSales)}</p>
-              <p><strong>${t('Invoices')}:</strong> ${saleCount}</p>
+              <p><strong>Total Sales:</strong> Rs ${fmtNum(totalSales)}</p>
+              <p><strong>Invoices:</strong> ${saleCount}</p>
             </div>
             <div class="col-md-6">
-              <p><strong>${t('Cash')}:</strong> ${cashSales} ${t('invoices')}</p>
-              <p><strong>${t('Card')}:</strong> ${cardSales} ${t('invoices')}</p>
+              <p><strong>Cash:</strong> ${cashSales} invoices</p>
+              <p><strong>Card:</strong> ${cardSales} invoices</p>
             </div>
           </div>
         </div>
@@ -74,42 +85,44 @@ async function render(el, { params }) {
 
       <div class="card mb-3">
         <div class="card-body">
-          <h5 class="card-title">${t('Close This Day')}</h5>
-          <p class="text-body-secondary">${t('After closing, no new sales can be recorded for today. You can reopen if needed.')}</p>
+          <h5 class="card-title">Close This Day</h5>
+          <p class="text-body-secondary">After closing, no new sales can be recorded for today. You can reopen if needed.</p>
 
           <div class="mb-3">
-            <label class="form-label">${t('Close Time')}</label>
-            <input type="time" id="close-time" class="form-control" value="${new Date().toTimeString().slice(0, 5)}">
+            <label class="form-label">Close Time</label>
+            <input type="time" id="close-time" class="form-control" value="${timeStr}">
           </div>
 
           <div class="mb-3">
-            <label class="form-label">${t('Notes')}</label>
-            <textarea id="close-notes" class="form-control" rows="3" placeholder="${t('Any closing remarks or discrepancies...')}"></textarea>
+            <label class="form-label">Notes</label>
+            <textarea id="close-notes" class="form-control" rows="3" placeholder="Any closing remarks..."></textarea>
           </div>
 
-          <button class="btn btn-primary btn-lg w-100" id="btn-close-day">
-            <i class="bi bi-lock"></i> ${t('Close Day')}
+          <button class="btn btn-primary btn-lg w-100" onclick="window.closeday_close()">
+            <i class="bi bi-lock"></i> Close Day
           </button>
         </div>
       </div>
     `;
 
-    el.querySelector('#btn-close-day')?.addEventListener('click', closeDay);
-  } catch (e) {
-    console.error('Error in closeday render:', e);
-    UI.toast(`${t('Error')}: ${e.message}`, 'danger');
+  } catch (err) {
+    console.error('Close day render error:', err);
+    el.innerHTML = `<div class="alert alert-danger">Error: ${err.message}</div>`;
   }
 }
 
-async function closeDay() {
-  const closeTime = document.getElementById('close-time')?.value || new Date().toTimeString().slice(0, 5);
+// Global functions for button clicks
+window.closeday_close = async function() {
+  const closeTime = document.getElementById('close-time')?.value || '00:00';
   const notes = document.getElementById('close-notes')?.value || '';
 
-  if (!confirm(`${t('Close the day at')} ${closeTime}?`)) return;
+  if (!confirm(`Close the day at ${closeTime}?`)) return;
 
   try {
-    const store = await idb.db.getTransaction().objectStore('config');
+    const trans = await idb.db.getTransaction();
+    const store = trans.objectStore('config');
     const dayClosedKey = `dayClosedOn-${today()}`;
+
     const record = {
       key: dayClosedKey,
       value: closeTime,
@@ -123,18 +136,20 @@ async function closeDay() {
       req.onerror = () => reject(req.error);
     });
 
-    UI.toast(`${t('Day closed at')} ${closeTime}`, 'success', 3000);
-    location.reload();
+    UI.toast(`Day closed at ${closeTime}`, 'success');
+    setTimeout(() => location.reload(), 500);
   } catch (e) {
-    UI.toast(`${t('Error closing day')}: ${e.message}`, 'danger');
+    UI.toast(`Error: ${e.message}`, 'danger');
+    console.error(e);
   }
-}
+};
 
-async function reopenDay() {
-  if (!confirm(`${t('Reopen today for more sales?')}`)) return;
+window.closeday_reopen = async function() {
+  if (!confirm('Reopen today for more sales?')) return;
 
   try {
-    const store = await idb.db.getTransaction().objectStore('config');
+    const trans = await idb.db.getTransaction();
+    const store = trans.objectStore('config');
     const dayClosedKey = `dayClosedOn-${today()}`;
 
     await new Promise((resolve, reject) => {
@@ -143,9 +158,10 @@ async function reopenDay() {
       req.onerror = () => reject(req.error);
     });
 
-    UI.toast(`${t('Day reopened')}`, 'success');
-    location.reload();
+    UI.toast('Day reopened', 'success');
+    setTimeout(() => location.reload(), 500);
   } catch (e) {
-    UI.toast(`${t('Error reopening day')}: ${e.message}`, 'danger');
+    UI.toast(`Error: ${e.message}`, 'danger');
+    console.error(e);
   }
-}
+};
